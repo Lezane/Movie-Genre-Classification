@@ -35,15 +35,20 @@ def validate_csv(path: Path) -> tuple[int, int]:
         missing = REQUIRED_COLUMNS - set(reader.fieldnames or [])
         if missing:
             raise ValueError(f'Missing required columns: {sorted(missing)}; found {reader.fieldnames}')
-        count = usable = 0
+        count = usable = incomplete = 0
         for row in reader:
-            if None in row or any(value is None for value in row.values()):
-                raise ValueError(f'Malformed CSV record near line {reader.line_num}')
+            if None in row:
+                raise ValueError(f'Too many CSV fields near line {reader.line_num}')
+            if any(value is None for value in row.values()):
+                incomplete += 1
             count += 1
-            if row['Genre'].strip() and row['Poster_Url'].strip():
+            if (row['Genre'] or '').strip() and (row['Poster_Url'] or '').strip():
                 usable += 1
     if not usable:
         raise ValueError('CSV contains no rows with both Genre and Poster_Url.')
+    if incomplete:
+        print(f'Warning: {incomplete} incomplete CSV records retained unchanged. '
+              'The training loader drops records missing Genre or Poster_Url.', file=sys.stderr)
     return count, usable
 
 
